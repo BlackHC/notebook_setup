@@ -82,10 +82,31 @@ def get_cookiecutter_project_path(seed_path):
     return None
 
 
+def get_search_dir():
+    """Return the starting directory for locating the project root.
+
+    Prefers the directory containing ``__main__.__file__`` when running a
+    Python script, or the notebook path exposed by VS Code / JupyterLab
+    (``__vsc_ipynb_file__`` / ``__session__``) when available, falling back
+    to the current working directory.
+    """
+    main_module = sys.modules.get("__main__")
+    if main_module is not None:
+        for attr in ("__file__", "__vsc_ipynb_file__", "__session__"):
+            candidate = getattr(main_module, attr, None)
+            if isinstance(candidate, str) and candidate:
+                return os.path.dirname(os.path.abspath(candidate))
+    return os.getcwd()
+
+
 def infer_and_set_project_dir():
-    set_project_dir(
-        get_git_working_dir(os.getcwd()) or get_cookiecutter_project_path(os.getcwd())
-    )
+    search_dir = get_search_dir()
+    inferred_dir = get_git_working_dir(search_dir) or get_cookiecutter_project_path(search_dir)
+    if inferred_dir is None:
+        cwd = os.getcwd()
+        if os.path.abspath(cwd) != os.path.abspath(search_dir):
+            inferred_dir = get_git_working_dir(cwd) or get_cookiecutter_project_path(cwd)
+    set_project_dir(inferred_dir)
 
 
 def echo_magic(magic):
